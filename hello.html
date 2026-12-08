@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Task Workspace</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --danger: #dc2626;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 2rem 1rem;
+    }
+
+    .app {
+      max-width: 600px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      margin-bottom: 0.25rem;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-bottom: 1.25rem;
+    }
+
+    form {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      padding: 0.65rem 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 1rem;
+      outline: none;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+
+    button {
+      padding: 0.65rem 1rem;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 500;
+      cursor: pointer;
+      background: var(--accent);
+      color: #fff;
+      transition: background 0.15s ease;
+    }
+
+    button:hover {
+      background: var(--accent-hover);
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .filters {
+      display: flex;
+      gap: 0.35rem;
+    }
+
+    .filter-btn {
+      background: transparent;
+      color: var(--muted);
+      padding: 0.35rem 0.65rem;
+      font-size: 0.85rem;
+    }
+
+    .filter-btn:hover {
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .filter-btn.active {
+      background: #eff6ff;
+      color: var(--accent);
+    }
+
+    .count {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.65rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+    }
+
+    .item-left {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .item-text {
+      word-break: break-word;
+    }
+
+    .item.completed .item-text {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    .delete-btn {
+      background: transparent;
+      color: var(--danger);
+      padding: 0.3rem 0.55rem;
+      font-size: 0.85rem;
+    }
+
+    .delete-btn:hover {
+      background: #fef2f2;
+    }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 1.5rem 0;
+      font-size: 0.95rem;
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>Task Workspace</h1>
+    <p class="subtitle">Saved automatically in your browser's local storage.</p>
+
+    <form id="task-form">
+      <input
+        id="task-input"
+        type="text"
+        placeholder="Add a new task..."
+        autocomplete="off"
+        required
+      />
+      <button type="submit">Add</button>
+    </form>
+
+    <div class="toolbar">
+      <div class="filters" role="group" aria-label="Filter tasks">
+        <button type="button" class="filter-btn active" data-filter="all">All</button>
+        <button type="button" class="filter-btn" data-filter="active">Active</button>
+        <button type="button" class="filter-btn" data-filter="completed">Completed</button>
+      </div>
+      <span id="task-count" class="count">0 tasks remaining</span>
+    </div>
+
+    <ul id="task-list"></ul>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "tested_frontend_tasks_v1";
+
+    const form = document.getElementById("task-form");
+    const input = document.getElementById("task-input");
+    const list = document.getElementById("task-list");
+    const countEl = document.getElementById("task-count");
+    const filterButtons = document.querySelectorAll(".filter-btn");
+
+    let currentFilter = "all";
+    let tasks = loadTasks();
+
+    function loadTasks() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveTasks() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+      } catch {
+        // Ignore storage quota or privacy mode errors
+      }
+    }
+
+    function getFilteredTasks() {
+      if (currentFilter === "active") return tasks.filter((t) => !t.completed);
+      if (currentFilter === "completed") return tasks.filter((t) => t.completed);
+      return tasks;
+    }
+
+    function render() {
+      const visibleTasks = getFilteredTasks();
+      list.innerHTML = "";
+
+      if (visibleTasks.length === 0) {
+        const empty = document.createElement("li");
+        empty.className = "empty";
+        empty.textContent =
+          currentFilter === "all"
+            ? "No tasks yet. Add one above to get started."
+            : `No ${currentFilter} tasks.`;
+        list.appendChild(empty);
+      } else {
+        for (const task of visibleTasks) {
+          const li = document.createElement("li");
+          li.className = `item${task.completed ? " completed" : ""}`;
+
+          const left = document.createElement("div");
+          left.className = "item-left";
+
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.checked = Boolean(task.completed);
+          checkbox.setAttribute("aria-label", `Mark "${task.title}" as completed`);
+          checkbox.addEventListener("change", () => toggleTask(task.id));
+
+          const span = document.createElement("span");
+          span.className = "item-text";
+          span.textContent = task.title;
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "delete-btn";
+          delBtn.textContent = "Delete";
+          delBtn.setAttribute("aria-label", `Delete "${task.title}"`);
+          delBtn.addEventListener("click", () => deleteTask(task.id));
+
+          left.append(checkbox, span);
+          li.append(left, delBtn);
+          list.appendChild(li);
+        }
+      }
+
+      const remaining = tasks.filter((t) => !t.completed).length;
+      countEl.textContent = `${remaining} ${remaining === 1 ? "task" : "tasks"} remaining`;
+    }
+
+    function addTask(title) {
+      const trimmed = title.trim();
+      if (!trimmed) return;
+      tasks.unshift({
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+        title: trimmed,
+        completed: false,
+      });
+      saveTasks();
+      render();
+    }
+
+    function toggleTask(id) {
+      tasks = tasks.map((t) => (t.id === id ? { ...t, completed: !t.completed } : t));
+      saveTasks();
+      render();
+    }
+
+    function deleteTask(id) {
+      tasks = tasks.filter((t) => t.id !== id);
+      saveTasks();
+      render();
+    }
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      addTask(input.value);
+      input.value = "";
+      input.focus();
+    });
+
+    filterButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentFilter = btn.dataset.filter;
+        filterButtons.forEach((b) => b.classList.toggle("active", b === btn));
+        render();
+      });
+    });
+
+    render();
+  </script>
+</body>
+</html>
